@@ -49,6 +49,15 @@ add_device_test(FirefaceControlModelTests
     "${ASFW_DRIVER_DIR}/Audio/Controls/CoreAudioProjection.cpp"
 )
 
+# FF800 matrix mixer as device controls, and the size of its published document (pure, no bus).
+add_device_test(FirefaceMixerModelTests
+    FirefaceMixerModelTests.cpp
+    "${ASFW_DRIVER_DIR}/Audio/Protocols/RME/FirefaceSettings.cpp"
+    "${ASFW_DRIVER_DIR}/Audio/Model/Topology/Validate.cpp"
+    "${ASFW_DRIVER_DIR}/Audio/Controls/CoreAudioProjection.cpp"
+    "${ASFW_DRIVER_DIR}/UserClient/WireFormats/ControlSnapshotDocument.cpp"
+)
+
 # Scripted Digi 002/003 register sequencing and clock health.
 add_device_test(Digi00xFamilyDriverTests
     Digi00xFamilyDriverTests.cpp

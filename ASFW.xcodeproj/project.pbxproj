@@ -1708,6 +1708,7 @@
 		EBA7D14D618E3C1404763C23 /* ASFWParameterSelectorControl.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ASFWParameterSelectorControl.cpp; sourceTree = "<group>"; };
 		EBA95B2A8AF8535FA4A676B8 /* FakeDMAMemory.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = FakeDMAMemory.hpp; sourceTree = "<group>"; };
 		EBFA227AFC5EE59F87911C12 /* UserClientRuntimeState.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = UserClientRuntimeState.hpp; sourceTree = "<group>"; };
+		EC6FC9666679A85D7E40B6BB /* FirefaceMixerModel.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = FirefaceMixerModel.hpp; sourceTree = "<group>"; };
 		EC7B9DE6CB87F591B0887AFF /* IAudioEndpointObserver.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = IAudioEndpointObserver.hpp; sourceTree = "<group>"; };
 		ED1FEB0CB01D901CB7F5C1C0 /* IsochTransmitContext.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = IsochTransmitContext.cpp; sourceTree = "<group>"; };
 		ED4A3A1028716DA2733167A2 /* LogConfig.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = LogConfig.cpp; sourceTree = "<group>"; };
@@ -3187,6 +3188,7 @@
 				392E2DD6F214808DCD96D7B5 /* FirefaceControlModel.hpp */,
 				34521E368635CF3AB114D33F /* FirefaceDeviceProtocol.hpp */,
 				5072964C181ACD7B9EC2ABE3 /* FirefaceFamilyDriver.hpp */,
+				EC6FC9666679A85D7E40B6BB /* FirefaceMixerModel.hpp */,
 				580F7718F107ACC5B90B62FA /* FirefaceRegisters.hpp */,
 				A4DE40868538E97BB3A4719B /* FirefaceSettings.cpp */,
 				3CEE1AB91B6B75F2C4D2DE50 /* FirefaceSettings.hpp */,

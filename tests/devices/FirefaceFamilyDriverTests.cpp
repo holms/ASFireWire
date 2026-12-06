@@ -1371,6 +1371,17 @@ void UseValidFlash(FirefaceScriptBus& bus) {
     bus.flashImage[F::kInstrumentPlugSelect] = 1;
 }
 
+constexpr uint32_t kMixerRam = 0x80080000U;
+constexpr uint32_t kMixerEnd = 0x80082000U;
+namespace MX = ASFW::Audio::RME::FirefaceMixer;
+
+std::vector<FirefaceScriptBus::Write> MixerWrites(const FirefaceScriptBus& bus) {
+    std::vector<FirefaceScriptBus::Write> result;
+    for (const auto& write : bus.writes)
+        if (write.hi == 0 && write.lo >= kMixerRam && write.lo < kMixerEnd) result.push_back(write);
+    return result;
+}
+
 std::vector<std::vector<uint8_t>> ConfigWrites(const FirefaceScriptBus& bus) {
     std::vector<std::vector<uint8_t>> result;
     for (const auto& write : bus.writes)
@@ -1413,7 +1424,8 @@ TEST(FirefaceControlProviderTests, PrepareReadsTheFlashOnceAndPublishesItsValues
     EXPECT_FALSE(rig.controls->CopySnapshot());
     EXPECT_EQ(rig.Prepare(), kIOReturnSuccess);
     EXPECT_EQ(std::ranges::count(rig.bus.reads, 0x0003000f0000ULL), 1);
-    EXPECT_TRUE(rig.bus.writes.empty());
+    EXPECT_TRUE(ConfigWrites(rig.bus).empty());  // the settings are only read
+    EXPECT_EQ(MixerWrites(rig.bus).size(), 57U);  // the mixer is written whole
     EXPECT_EQ(rig.Value(RC::Phantom), AM::ParameterValue{false});
     EXPECT_EQ(rig.Value(RC::Input8Jack), AM::ParameterValue{int64_t{0}});
     EXPECT_EQ(rig.Prepare(), kIOReturnSuccess);  // settings known: no second read
@@ -1495,7 +1507,71 @@ TEST(FirefaceControlProviderTests, RefusedValueSendsNothing) {
     ASSERT_EQ(rig.Prepare(), kIOReturnSuccess);
     EXPECT_EQ(rig.Set(RC::InputLevel, int64_t{7})->status, kIOReturnBadArgument);
     EXPECT_EQ(rig.Set(RC::Phantom, int64_t{1})->status, kIOReturnBadArgument);
-    EXPECT_TRUE(rig.bus.writes.empty());
+    EXPECT_EQ(rig.Set(MX::Send, 7.0)->status, kIOReturnBadArgument);
+    EXPECT_EQ(rig.Set(MX::Send, true)->status, kIOReturnBadArgument);
+    EXPECT_EQ(rig.bus.writes.size(), 57U);  // the mixer sync from Prepare, nothing more
+}
+
+// The mixer RAM layout per FFADO set_hardware_mixergain and ALSA former/ff800.rs:
+// destination d at 0x80080000 + 0x100*d, inputs then playback at +0x80, output
+// volumes at 0x80081f80. Little-endian quadlets; 0x8000 is 0 dB.
+TEST(FirefaceControlProviderTests, PrepareWritesTheDefaultMixerRowByRow) {
+    ControlsRig rig;
+    ASSERT_EQ(rig.Prepare(), kIOReturnSuccess);
+    const auto writes = MixerWrites(rig.bus);
+    ASSERT_EQ(writes.size(), 57U);
+    for (uint32_t d = 0; d < 28; ++d) {
+        const auto& inputs = writes[2 * d];
+        const auto& playback = writes[2 * d + 1];
+        EXPECT_EQ(inputs.lo, kMixerRam + 0x100 * d);
+        EXPECT_EQ(playback.lo, kMixerRam + 0x100 * d + 0x80);
+        ASSERT_EQ(inputs.bytes.size(), 112U);
+        ASSERT_EQ(playback.bytes.size(), 112U);
+        EXPECT_TRUE(std::ranges::all_of(inputs.bytes, [](uint8_t b) { return b == 0; }));  // inputs muted
+        for (uint32_t s = 0; s < 28; ++s) {
+            const std::vector<uint8_t> word(playback.bytes.begin() + 4 * s, playback.bytes.begin() + 4 * s + 4);
+            EXPECT_EQ(word, (s == d ? std::vector<uint8_t>{0x00, 0x80, 0x00, 0x00} : std::vector<uint8_t>(4, 0)))
+                << d << ' ' << s;
+        }
+    }
+    EXPECT_EQ(writes.back().lo, 0x80081f80U);
+    for (uint32_t c = 0; c < 28; ++c) EXPECT_EQ(writes.back().bytes[4 * c + 1], 0x80);
+    EXPECT_EQ(rig.Value(MX::Send + 28), AM::ParameterValue{0.0});
+    EXPECT_EQ(rig.Value(MX::Output + 27), AM::ParameterValue{0.0});
+}
+
+TEST(FirefaceControlProviderTests, MixerGainIsOneQuadletAndAFailedWriteKeepsTheOldGain) {
+    ControlsRig rig;
+    ASSERT_EQ(rig.Prepare(), kIOReturnSuccess);
+    // Playback 3 to output 3 at -6 dB: 32768 * 10^(-6/20) = 16423 = 0x4027.
+    const auto result = rig.Set(MX::Send + 2 * 64 + 30, -6.0);
+    ASSERT_EQ(result->status, kIOReturnSuccess);
+    const auto write = MixerWrites(rig.bus).back();
+    EXPECT_EQ(write.lo, 0x80080288U);
+    EXPECT_EQ(write.bytes, (std::vector<uint8_t>{0x27, 0x40, 0x00, 0x00}));
+    EXPECT_NEAR(std::get<double>(rig.Value(MX::Send + 2 * 64 + 30)), -6.0, 0.001);
+
+    rig.bus.failWriteAddress = 0x80081f84ULL;  // output 2 volume
+    const auto failed = rig.Set(MX::Output + 1, -20.0);
+    ASSERT_TRUE(failed->status);
+    EXPECT_NE(*failed->status, kIOReturnSuccess);
+    EXPECT_EQ(rig.Value(MX::Output + 1), AM::ParameterValue{0.0});
+    EXPECT_TRUE(ConfigWrites(rig.bus).empty());  // a gain never touches the settings
+}
+
+TEST(FirefaceControlProviderTests, FailedMixerSyncKeepsTheSettingsControlsOnly) {
+    ControlsRig rig;
+    rig.bus.failWriteAddress = kMixerRam + 0x100 * 5;  // row 6 refused
+    EXPECT_EQ(rig.Prepare(), kIOReturnSuccess);
+    const auto snapshot = rig.controls->CopySnapshot();
+    ASSERT_TRUE(snapshot);
+    EXPECT_EQ(snapshot->topology.parameters.size(), 18U);
+    EXPECT_EQ(MixerWrites(rig.bus).size(), 11U);  // rows 1-5 both halves, then the refused one; no more
+    EXPECT_EQ(rig.Set(MX::Send, 0.0)->status, kIOReturnNotReady);
+    rig.bus.failWriteAddress = 0;
+    EXPECT_EQ(rig.Prepare(), kIOReturnSuccess);  // the next Prepare writes it again
+    EXPECT_EQ(rig.controls->CopySnapshot()->topology.parameters.size(), 18U + 28U * 56U + 28U);
+    EXPECT_EQ(rig.Set(MX::Send, 0.0)->status, kIOReturnSuccess);
 }
 } // namespace RmeControls
 

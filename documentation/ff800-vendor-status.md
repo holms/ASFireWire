@@ -299,3 +299,33 @@ confirm the front-panel LEDs and audio follow. Trace with:
 /usr/bin/log show --last 10m --info --debug --style compact \
   --predicate 'eventMessage CONTAINS "[RME]"'
 ```
+
+### Matrix mixer and output volumes (FF800)
+
+`FirefaceMixerModel.hpp` publishes the hardware mixer the way TotalMix shows it:
+one mixer node per output pair (14 submixes), each with 56 sources (28 physical
+inputs, 28 playback channels) and a send per source to the left and right output,
+plus one volume per output. Gains are in dB from -90 (mute) to +6.02.
+
+- Layout, cross-checked with FFADO `fireface_hw.cpp:999-1060`
+  (`set_hardware_mixergain`) and ALSA `former.rs:296-360`, `ff800.rs:12-13,92-93`:
+  mixer RAM at `0x80080000`, destination `d` owns `0x100` bytes, input `s` at
+  `+4*s`, playback `s` at `+0x80 + 4*s`; output volume `d` at `0x80081f80 + 4*d`.
+  Little-endian linear gain: `0` mute, `0x8000` 0 dB, `0x10000` +6.02 dB.
+- The mixer RAM cannot be read back. The driver owns the state and starts from
+  ALSA's default (`former_ctls.rs`): playback `d` to output `d` at 0 dB, inputs
+  muted, every output at 0 dB. Each Prepare writes the whole mixer again (57
+  block writes), so the device matches after a power cycle. Mixer changes are not
+  kept across driver restarts and are not saved to flash.
+- A gain change writes one quadlet, as FFADO does. Writes share the settings
+  queue, so they are serialized with settings writes.
+- If the mixer sync fails the mixer controls are withheld and the settings
+  controls stay; the next Prepare tries again.
+- Nothing from the mixer reaches CoreAudio.
+- The published control document is about 540 KB (app limit 1 MB), which the
+  app fetches in 4 KB pages.
+
+Host tests: `FirefaceMixerModelTests` and the mixer cases in
+`FirefaceControlProviderTests`. Hardware acceptance: after the controls appear,
+playback 1/2 must still reach outputs 1/2; lower "Output Analog 1" and hear it;
+raise "Analog 1 → Analog 1" and hear input 1 in the monitor mix.
