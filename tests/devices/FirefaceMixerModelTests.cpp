@@ -14,6 +14,9 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdio>
+#include <cstdlib>
+
 namespace {
 
 using namespace ASFW::Audio::RME;
@@ -100,6 +103,24 @@ TEST(FirefaceMixerModelTests, SnapshotIsValidAndOnlyPhantomReachesCoreAudio) {
     EXPECT_EQ(ASFW::Audio::Controls::ProjectCoreAudioControls(snapshot.topology, snapshot.state).size(), 4U);
 }
 
+// Every mixer input is fed by its source endpoint: analog 1-10 by the
+// "Analog Input N" nodes, digital inputs by node 42, playback by the host (43).
+TEST(FirefaceMixerModelTests, EachSourceIsLinkedFromItsEndpoint) {
+    const auto snapshot = WithMixer(FirefaceMixerState::Default());
+    const auto& t = snapshot.topology;
+    const auto owner = [&](AM::PortId id) {
+        return std::ranges::find_if(t.ports, [&](const auto& p) { return p.id == id; })->owner.value;
+    };
+    const auto& mix = std::get<AM::MixerNode>(std::ranges::find_if(t.nodes, [](const auto& n) {
+        return n.id.value == 105; })->body);
+    for (uint32_t source = 0; source < M::kSources; ++source) {
+        const auto link = std::ranges::find_if(t.fixedLinks, [&](const auto& l) { return l.destination == mix.inputs[source]; });
+        ASSERT_NE(link, t.fixedLinks.end()) << source;
+        const uint32_t expected = source < 10 ? 11 + source : (source < M::kChannels ? 42 : 43);
+        EXPECT_EQ(owner(link->source), expected) << source;
+    }
+}
+
 // The app assembles the document from 4 KiB pages and refuses one over 1 MiB
 // (ASFW/Models/AvcDiscoveryDocument.swift maxBytes).
 TEST(FirefaceMixerModelTests, PublishedDocumentFitsTheAppLimit) {
@@ -107,6 +128,9 @@ TEST(FirefaceMixerModelTests, PublishedDocumentFitsTheAppLimit) {
     const auto document = ASFW::UserClient::Wire::BuildControlSnapshotDocument(
         0x000a3500efafcd8aULL, snapshot.family, snapshot.topology, snapshot.state, snapshot.sequence);
     std::printf("[FirefaceMixer] control document %zu bytes\n", document.size());
+    if (const char* path = std::getenv("ASFW_DUMP_FF800_CONTROLS")) {
+        if (FILE* out = std::fopen(path, "w")) { std::fputs(document.c_str(), out); std::fclose(out); }
+    }
     EXPECT_LT(document.size(), 1024U * 1024U);
 }
 

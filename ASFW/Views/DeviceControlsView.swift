@@ -4,6 +4,7 @@ import SwiftUI
 /// node of the driver's model (every parameter, provenance included).
 enum DeviceControlsPresentation: String, CaseIterable, Identifiable {
     case console = "Console"
+    case mixer = "Mixer"
     case parameters = "Parameters"
     var id: String { rawValue }
 }
@@ -18,7 +19,7 @@ struct DeviceControlsView: View {
     var body: some View {
         ScrollView {
             DeviceControlsContent(model: model, presentation: presentation)
-                .frame(maxWidth: presentation == .console ? .infinity : 1120)
+                .frame(maxWidth: presentation == .parameters ? 1120 : .infinity)
                 .padding(24)
                 .frame(maxWidth: .infinity)
         }
@@ -29,7 +30,7 @@ struct DeviceControlsView: View {
                     ForEach(DeviceControlsPresentation.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .help("Console: the device as hardware strips. Parameters: every control of the driver's model, by block.")
+                .help("Console: the device as hardware strips. Mixer: a matrix mixer by submix, like TotalMix. Parameters: every control of the driver's model, by block.")
                 if let updated = model.lastUpdated {
                     Text("Updated \(updated.formatted(date: .omitted, time: .standard))")
                         .font(.caption).foregroundStyle(.secondary)
@@ -114,6 +115,13 @@ struct DeviceControlsContent: View {
         case .loaded(let snapshot):
             switch presentation {
             case .console: ControlConsoleView(snapshot: snapshot, model: model, scrolls: consoleScrolls)
+            case .mixer:
+                if let layout = MatrixMixerLayout(snapshot) {
+                    MatrixMixerView(snapshot: snapshot, layout: layout, model: model, scrolls: consoleScrolls)
+                } else {
+                    emptyState("slider.vertical.3", "No matrix mixer",
+                               "This device publishes no stereo mixer. Its controls are under Console and Parameters.")
+                }
             case .parameters: nodes(snapshot)
             }
         }

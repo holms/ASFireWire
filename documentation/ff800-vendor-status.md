@@ -321,7 +321,9 @@ plus one volume per output. Gains are in dB from -90 (mute) to +6.02.
   queue, so they are serialized with settings writes.
 - If the mixer sync fails the mixer controls are withheld and the settings
   controls stay; the next Prepare tries again.
-- Nothing from the mixer reaches CoreAudio.
+- Every mixer input is linked from its source: the "Analog Input N" endpoints,
+  a "Digital Inputs" endpoint (node 42, S/PDIF and ADAT) and a "Host Playback"
+  endpoint (node 43). Mixers end a lane, so nothing from the mixer reaches CoreAudio.
 - The published control document is about 540 KB (app limit 1 MB), which the
   app fetches in 4 KB pages.
 
@@ -329,3 +331,28 @@ Host tests: `FirefaceMixerModelTests` and the mixer cases in
 `FirefaceControlProviderTests`. Hardware acceptance: after the controls appear,
 playback 1/2 must still reach outputs 1/2; lower "Output Analog 1" and hear it;
 raise "Analog 1 → Analog 1" and hear input 1 in the monitor mix.
+
+### Matrix mixer view (app)
+
+Device Controls has a **Mixer** presentation (`ASFW/Views/Console/MatrixMixerView.swift`)
+laid out like TotalMix: hardware inputs, playback, outputs. Selecting an output
+pair shows what every source sends to that submix as one fader and one pan.
+`ASFW/Models/MatrixMixerLayout.swift` derives it from the topology, not from a
+device table: any mixer node with two outputs and a crosspoint map is a submix,
+a source fed from a host endpoint is playback, and a submix's volume is the
+level parameter behind its outputs. The Apogee Duet's monitor mixer shows there too.
+
+- Level and pan are computed from the two sends (`StereoSend`), with a balance
+  law: centred, both sends carry the level; panned, the far side is turned down.
+  It is exact both ways, so the sends the device holds show and write back
+  unchanged. It is not necessarily TotalMix's own pan law, which no local
+  reference documents.
+- dB faders wider than 70 dB use an audio taper: the top three quarters of the
+  travel cover -30 dB to the top.
+- A fader or pan writes the two sends when released. An output fader writes
+  both channels of its pair the same value.
+
+Swift tests: `ASFWTests/MatrixMixerLayoutTests.swift`. They were run with
+Swift Testing from the Command Line Tools in a scratch package, not through
+the Xcode scheme. The view was type-checked and rendered there against the
+FF800 document, but not built in Xcode or run against the driver.

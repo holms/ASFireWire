@@ -133,8 +133,10 @@ ApplyFirefaceMixerParameter(FirefaceMixerState state, AudioModel::ParameterId id
 }
 
 /// Adds the mixer to a snapshot: one mixer node per output pair (nodes
-/// 100-113), an output stage (node 40) carrying the volumes, and the physical
-/// outputs (node 41). Sources have no links, so nothing reaches CoreAudio.
+/// 100-113), an output stage (node 40) carrying the volumes, the physical
+/// outputs (node 41), and where each source comes from: the analog input
+/// endpoints, the digital inputs (node 42) and the host playback (node 43).
+/// Mixers end a lane, so no mixer parameter reaches CoreAudio.
 inline void AppendFirefaceMixer(Controls::ControlSnapshot& snapshot, const FirefaceMixerState& state) {
     namespace AM = ASFW::AudioModel;
     using namespace FirefaceMixer;
@@ -160,6 +162,26 @@ inline void AppendFirefaceMixer(Controls::ControlSnapshot& snapshot, const Firef
         return AM::SignalIdentity{AM::SignalKind::Adat, channel - 11};
     };
 
+    // Where each source comes from, so a client can tell inputs from playback:
+    // analog 1-10 are the existing "Analog Input N" endpoints (nodes 11-20);
+    // the digital inputs (node 42) and the host playback (node 43) are new.
+    std::array<AM::PortId, kSources> sourcePorts{};
+    for (uint32_t channel = 0; channel < 10; ++channel) {
+        const auto found = std::ranges::find_if(t.ports, [&](const AM::Port& p) {
+            return p.owner.value == 11 + channel && p.direction == AM::PortDirection::Output;
+        });
+        if (found != t.ports.end()) sourcePorts[channel] = found->id;
+    }
+    for (uint32_t channel = 10; channel < kChannels; ++channel) {
+        const auto identity = channel < 12 ? AM::SignalIdentity{AM::SignalKind::SpdifCoaxial, channel - 9}
+                                           : AM::SignalIdentity{AM::SignalKind::Adat, channel - 11};
+        sourcePorts[channel] = port(42, AM::PortDirection::Output, kFF800InputNames[channel], identity);
+    }
+    for (uint32_t channel = 0; channel < kChannels; ++channel) {
+        sourcePorts[kChannels + channel] = port(43, AM::PortDirection::Output, kFF800OutputNames[channel],
+                                                AM::SignalIdentity{AM::SignalKind::HostStream, channel + 1});
+    }
+
     AM::ProcessorNode stage;
     stage.channelPreserving = true;
     std::array<AM::PortId, kChannels> physical{};
@@ -171,6 +193,7 @@ inline void AppendFirefaceMixer(Controls::ControlSnapshot& snapshot, const Firef
             const uint32_t channel = playback ? source - kChannels : source;
             mixer.inputs.push_back(port(nodeId, AM::PortDirection::Input,
                 playback ? std::string("Play ") + kFF800OutputNames[channel] : std::string(kFF800InputNames[channel])));
+            if (sourcePorts[source].value != 0) t.fixedLinks.push_back({sourcePorts[source], mixer.inputs.back()});
         }
         for (uint32_t side = 0; side < 2; ++side) {
             const uint32_t destination = pair * 2 + side;
@@ -199,6 +222,8 @@ inline void AppendFirefaceMixer(Controls::ControlSnapshot& snapshot, const Firef
     }
     t.nodes.push_back({AM::NodeId{40}, "Output Volume", std::move(stage)});
     t.nodes.push_back({AM::NodeId{41}, "Outputs", AM::EndpointNode{AM::EndpointKind::Physical}});
+    t.nodes.push_back({AM::NodeId{42}, "Digital Inputs", AM::EndpointNode{AM::EndpointKind::Physical}});
+    t.nodes.push_back({AM::NodeId{43}, "Host Playback", AM::EndpointNode{AM::EndpointKind::Host}});
 }
 
 } // namespace ASFW::Audio::RME

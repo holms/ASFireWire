@@ -239,6 +239,7 @@
 		63BF68577A00D0DEFF5D03AD /* ConfigROMStore.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 92A978DB3BF673A591C2C119 /* ConfigROMStore.cpp */; };
 		643CE1C16A50D8F14A74B1A3 /* ControlConsoleLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C158609B294150043165E811 /* ControlConsoleLayout.swift */; };
 		6485ACD297A7C9F45B59E969 /* BusInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83B54945C20A1F523BBA72E5 /* BusInspectorView.swift */; };
+		64CD9BA24464EB2D263A2224 /* MatrixMixerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D68B58796FDD665D3478B218 /* MatrixMixerView.swift */; };
 		65C4BC20A9A58DDDB10631B6 /* StereoMetersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16D062C84363701103B3A024 /* StereoMetersView.swift */; };
 		6637EA872F6E39DCCF89174F /* AudioConsoleStripShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5977A7DF08D3479F69B1BEC /* AudioConsoleStripShell.swift */; };
 		663D93B423682470BB5CCB54 /* DriverExtensionHealthPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9237D8E4E50101E35CA33676 /* DriverExtensionHealthPolicyTests.swift */; };
@@ -254,6 +255,7 @@
 		69F57BF9E547B5FF38CC2533 /* WatchdogCoordinator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5FB5C0A58E95DBC92C872879 /* WatchdogCoordinator.cpp */; };
 		6A2572896EDB6B330BDA216B /* OrpheusVendorCodec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 982FFE07B6260250EA17D68F /* OrpheusVendorCodec.cpp */; };
 		6A456597B78B10A00B9DE3DE /* BeBoBBootloaderPreparationCoordinator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 65E0DB76F5551D7A7CE2E777 /* BeBoBBootloaderPreparationCoordinator.cpp */; };
+		6A464D1F9700605B2A6E7C14 /* MatrixMixerLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 537E173C42BC01854DAFBFE6 /* MatrixMixerLayoutTests.swift */; };
 		6B4F8F75E42757E9EA5AB0B3 /* DiscoveryCoordinator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 48B7D5833B83F89B4F5C689C /* DiscoveryCoordinator.cpp */; };
 		6BDF31105903AFA67F02C94E /* ControlConsoleStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0397BBF63A2C7561B048C0BA /* ControlConsoleStrip.swift */; };
 		6D5251AC83B399C8E73A92CB /* AudioTopologyKnob.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB130C50FECAD198FE2A42F6 /* AudioTopologyKnob.swift */; };
@@ -310,6 +312,7 @@
 		834BAD5A24DBD4B04CD43191 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C83DE86FA12575E4A0AB618D /* DiagnosticsView.swift */; };
 		836FE3225BA2D368808EFC48 /* PhyCommand.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0E63C96EE7B8535670E083C6 /* PhyCommand.cpp */; };
 		8453DA22695305F26BAEA0D5 /* TopologyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E71B2347AC9656DEB2B6FF0C /* TopologyView.swift */; };
+		848954B2586DB358C6930140 /* MatrixMixerLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F7DE375E25D04D4AF6D7908 /* MatrixMixerLayout.swift */; };
 		855C860D37FFA942DB0938B1 /* MCPRegisterToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8B37D833E534E717518D363 /* MCPRegisterToolsTests.swift */; };
 		8627DA75B13D2FDBF0F9240C /* MCPSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC389C347FC4129A24CD6B55 /* MCPSettingsView.swift */; };
 		86AAAB1DA5BB95E96BAFFBB7 /* ASFWMCPBeBoBTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077468963C2F7E7BB91E28CB /* ASFWMCPBeBoBTools.swift */; };
@@ -991,6 +994,7 @@
 		521341B63E7AC9981BE350D1 /* ApogeeDuetDuplex.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ApogeeDuetDuplex.cpp; sourceTree = "<group>"; };
 		52B19CE535055C0A1D8C25D1 /* MidiEndpointPublication.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MidiEndpointPublication.cpp; sourceTree = "<group>"; };
 		5364BA023A0C10D7791261A1 /* ASFWDriverUserClient.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ASFWDriverUserClient.cpp; sourceTree = "<group>"; };
+		537E173C42BC01854DAFBFE6 /* MatrixMixerLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatrixMixerLayoutTests.swift; sourceTree = "<group>"; };
 		538814A3850B83410E4010EF /* AudioSubunitDescriptor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AudioSubunitDescriptor.cpp; sourceTree = "<group>"; };
 		53B000743D25AA2FBEDB93A3 /* AvcNames.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = AvcNames.hpp; sourceTree = "<group>"; };
 		53B148C64C8043843AD49231 /* MidiRxDrain.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MidiRxDrain.hpp; sourceTree = "<group>"; };
@@ -1046,6 +1050,7 @@
 		5F66B2381D784443D6228E03 /* ConfigROMStore.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ConfigROMStore.hpp; sourceTree = "<group>"; };
 		5F6A02E92C4C72FC971372F7 /* Topology.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Topology.hpp; sourceTree = "<group>"; };
 		5F77253A7A236EFB0ECDE1C1 /* DeviceDiscoveryHandler.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DeviceDiscoveryHandler.hpp; sourceTree = "<group>"; };
+		5F7DE375E25D04D4AF6D7908 /* MatrixMixerLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatrixMixerLayout.swift; sourceTree = "<group>"; };
 		5FB5C0A58E95DBC92C872879 /* WatchdogCoordinator.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WatchdogCoordinator.cpp; sourceTree = "<group>"; };
 		6007128B9E798C5BAE3BD26B /* IIsochDMAMemory.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = IIsochDMAMemory.hpp; sourceTree = "<group>"; };
 		6017803114CDFE54802701D0 /* ASFWAudioDevice.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ASFWAudioDevice.hpp; sourceTree = "<group>"; };
@@ -1592,6 +1597,7 @@
 		D5D8CA6549248C65817F04F6 /* TopologyManager.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = TopologyManager.hpp; sourceTree = "<group>"; };
 		D627F5CB0371AE94C13B34E3 /* DiceDeviceIo.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DiceDeviceIo.hpp; sourceTree = "<group>"; };
 		D68931FC8929251C7AAB84CF /* ContextManager.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ContextManager.hpp; sourceTree = "<group>"; };
+		D68B58796FDD665D3478B218 /* MatrixMixerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatrixMixerView.swift; sourceTree = "<group>"; };
 		D6995F5ACB583D7F872E3D9E /* SplitTimeout.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SplitTimeout.hpp; sourceTree = "<group>"; };
 		D6D8E4FDE24B107EC58D69F9 /* DiceReportTextFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiceReportTextFormatter.swift; sourceTree = "<group>"; };
 		D6DB47BDFBAD4361C055042A /* Port.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Port.hpp; sourceTree = "<group>"; };
@@ -1993,6 +1999,7 @@
 				AA6D90162F4DECAD37FBB9D1 /* ControlConsoleFader.swift */,
 				0397BBF63A2C7561B048C0BA /* ControlConsoleStrip.swift */,
 				DB1DA298045B14516CA5B40A /* ControlConsoleView.swift */,
+				D68B58796FDD665D3478B218 /* MatrixMixerView.swift */,
 			);
 			path = Console;
 			sourceTree = "<group>";
@@ -2617,6 +2624,7 @@
 				B482A34520BBA350FDE6C098 /* DriverLogViewModelTests.swift */,
 				5547E3B90C64AA5CE17B300A /* DVFrameAssemblerTests.swift */,
 				C7C99BEBA907A7F59A00EE5A /* LogCategoryCatalogTests.swift */,
+				537E173C42BC01854DAFBFE6 /* MatrixMixerLayoutTests.swift */,
 				3C972215DD947006FD7505C2 /* RoundTripLatencyTests.swift */,
 				5A4E70ED75911158B0E744F2 /* AudioObserver */,
 				AA63228416151FD72A8A9C49 /* MCP */,
@@ -2719,6 +2727,7 @@
 				C158609B294150043165E811 /* ControlConsoleLayout.swift */,
 				A1C171F11B1BD9F5E461A05E /* ControlSnapshot.swift */,
 				1F01A2AE881C63197695A0F1 /* DriverConnectorModels.swift */,
+				5F7DE375E25D04D4AF6D7908 /* MatrixMixerLayout.swift */,
 				FDB5F702B5BEE95708CFC5AF /* RomCache.swift */,
 				2D1898C56C850847761283D1 /* RomInterpreter.swift */,
 				5470A979030FEE276E814B89 /* RomModels.swift */,
@@ -4735,6 +4744,7 @@
 				B5E2AAE7ACC3F26AD1DEE2E6 /* MCPToolDispatchTests.swift in Sources */,
 				E2BB42AEEB8BFF832A5F7A40 /* MCPTransactionSchemaTests.swift in Sources */,
 				378D59E7E59B7B11CE0FEF6F /* MCPWritePolicyTests.swift in Sources */,
+				6A464D1F9700605B2A6E7C14 /* MatrixMixerLayoutTests.swift in Sources */,
 				B74A5E42123F48501B387D8E /* RoundTripLatencyTests.swift in Sources */,
 				5F7FDF8DEBADF8E990B5EAC3 /* SpectrogramTests.swift in Sources */,
 				B4EFC00793F63DA7E5B07058 /* SpectrumKernelTests.swift in Sources */,
@@ -4914,6 +4924,8 @@
 				F9079357980132495EE8D5C0 /* LoggingSettingsView.swift in Sources */,
 				CC79DAA6DB3D879EE5AE7A1A /* LoudnessHistoryView.swift in Sources */,
 				8627DA75B13D2FDBF0F9240C /* MCPSettingsView.swift in Sources */,
+				848954B2586DB358C6930140 /* MatrixMixerLayout.swift in Sources */,
+				64CD9BA24464EB2D263A2224 /* MatrixMixerView.swift in Sources */,
 				C968B0AE4DF429C7C5C2CB9C /* MetalAnalyzerPlotView.swift in Sources */,
 				992028CA608963E630545941 /* MetalAudioObserverView.swift in Sources */,
 				958D6E42DB862B64F23C0DE0 /* MetalSpectrogramView.swift in Sources */,
