@@ -1350,6 +1350,155 @@ TEST(FirefaceSequenceTests, LateLECallbackAfterRegisterHelperDestructionUsesStab
     EXPECT_EQ(result, AsyncStatus::kStaleGeneration);
 }
 
+// FF800 control provider: the flash read once, whole-register writes one at a
+// time, and the confirmed settings sent again by the next stream start.
+namespace RmeControls {
+namespace AM = ASFW::AudioModel;
+namespace RC = ASFW::Audio::RME::FirefaceControl;
+namespace F = ASFW::Audio::RME::FlashField;
+constexpr uint32_t kConfigLo = 0xfc88f014U;
+
+// The FirefaceSettingsTests base image: input 7 front, input 8 rear, input 1
+// front, low gain in, high gain out, word clock reference, master. It encodes
+// to 00000408 00000b30 8000101f.
+void UseValidFlash(FirefaceScriptBus& bus) {
+    bus.flashImage.fill(0);
+    bus.flashImage[F::kSpdifInputMode] = 1;
+    bus.flashImage[F::kSyncReference] = 3;
+    bus.flashImage[F::kOutputLevel] = 2;
+    bus.flashImage[F::kSampleRate] = 48000;
+    bus.flashImage[F::kPlugSelect0] = 1;
+    bus.flashImage[F::kInstrumentPlugSelect] = 1;
+}
+
+std::vector<std::vector<uint8_t>> ConfigWrites(const FirefaceScriptBus& bus) {
+    std::vector<std::vector<uint8_t>> result;
+    for (const auto& write : bus.writes)
+        if (write.hi == 0 && write.lo == kConfigLo) result.push_back(write.bytes);
+    return result;
+}
+
+struct ControlsRig {
+    FirefaceScriptBus bus;
+    RouteState route;
+    std::shared_ptr<ASFW::Audio::RME::FirefaceDeviceProtocol> protocol;
+    ASFW::Audio::Controls::IControlProvider* controls{nullptr};
+    explicit ControlsRig(bool validFlash = true) {
+        if (validFlash) UseValidFlash(bus);
+        protocol = std::make_shared<ASFW::Audio::RME::FirefaceDeviceProtocol>(bus, bus, route.registry,
+            route.route, ASFW::Audio::RME::FirefaceModel::kFF800, true, &bus.timer);
+        controls = protocol->Controls();
+    }
+    std::optional<IOReturn> Prepare() {
+        std::optional<IOReturn> status;
+        controls->Prepare([&status](IOReturn s) { status = s; });
+        return status;
+    }
+    struct Result { std::optional<IOReturn> status; AM::ParameterValue value{false}; };
+    std::shared_ptr<Result> Set(uint32_t id, AM::ParameterValue value) {
+        auto result = std::make_shared<Result>();
+        controls->SetParameter(AM::ParameterId{id}, value, [result](IOReturn s, AM::ParameterValue v) {
+            result->status = s; result->value = v;
+        });
+        return result;
+    }
+    AM::ParameterValue Value(uint32_t id) const {
+        return controls->CopySnapshot()->state.parameters.at(AM::ParameterId{id}).value;
+    }
+};
+
+TEST(FirefaceControlProviderTests, PrepareReadsTheFlashOnceAndPublishesItsValues) {
+    ControlsRig rig;
+    ASSERT_NE(rig.controls, nullptr);
+    EXPECT_FALSE(rig.controls->CopySnapshot());
+    EXPECT_EQ(rig.Prepare(), kIOReturnSuccess);
+    EXPECT_EQ(std::ranges::count(rig.bus.reads, 0x0003000f0000ULL), 1);
+    EXPECT_TRUE(rig.bus.writes.empty());
+    EXPECT_EQ(rig.Value(RC::Phantom), AM::ParameterValue{false});
+    EXPECT_EQ(rig.Value(RC::Input8Jack), AM::ParameterValue{int64_t{0}});
+    EXPECT_EQ(rig.Prepare(), kIOReturnSuccess);  // settings known: no second read
+    EXPECT_EQ(std::ranges::count(rig.bus.reads, 0x0003000f0000ULL), 1);
+}
+
+TEST(FirefaceControlProviderTests, UndecodableFlashOffersNoControlsAndFF400HasNone) {
+    ControlsRig rig(false);
+    EXPECT_EQ(rig.Prepare(), kIOReturnUnsupported);
+    EXPECT_FALSE(rig.controls->CopySnapshot());
+    FirefaceScriptBus bus;
+    RouteState route;
+    auto ff400 = std::make_shared<ASFW::Audio::RME::FirefaceDeviceProtocol>(bus, bus, route.registry,
+        route.route, ASFW::Audio::RME::FirefaceModel::kFF400, false, &bus.timer);
+    EXPECT_EQ(ff400->Controls(), nullptr);
+}
+
+TEST(FirefaceControlProviderTests, WriteSendsTheWholeRegisterAndTheNextStartSendsItAgain) {
+    ControlsRig rig;
+    ASSERT_EQ(rig.Prepare(), kIOReturnSuccess);
+    const auto result = rig.Set(RC::Phantom, true);
+    ASSERT_EQ(result->status, kIOReturnSuccess);
+    EXPECT_EQ(result->value, AM::ParameterValue{true});
+    EXPECT_EQ(rig.Value(RC::Phantom), AM::ParameterValue{true});
+    // q0 00000408 | phantom input 7 0x1; q1 and q2 unchanged, clock master.
+    const std::vector<uint8_t> expected{0x09, 0x04, 0x00, 0x00, 0x30, 0x0b, 0x00, 0x00, 0x1f, 0x10, 0x00, 0x80};
+    ASSERT_EQ(ConfigWrites(rig.bus).size(), 1U);
+    EXPECT_EQ(ConfigWrites(rig.bus)[0], expected);
+    ASSERT_TRUE(rig.protocol->AsFamilyDriver()->Configure({}, {.sampleRateHz = 48000}));
+    ASSERT_EQ(ConfigWrites(rig.bus).size(), 2U);
+    EXPECT_EQ(ConfigWrites(rig.bus)[1], expected);  // the flash read at start does not undo it
+}
+
+TEST(FirefaceControlProviderTests, FailedWriteKeepsTheOldSettings) {
+    ControlsRig rig;
+    ASSERT_EQ(rig.Prepare(), kIOReturnSuccess);
+    rig.bus.failWriteAddress = kConfigLo;
+    const auto result = rig.Set(RC::Phantom, true);
+    ASSERT_TRUE(result->status);
+    EXPECT_NE(*result->status, kIOReturnSuccess);
+    EXPECT_EQ(rig.Value(RC::Phantom), AM::ParameterValue{false});
+    rig.bus.failWriteAddress = 0;
+    ASSERT_EQ(rig.Set(RC::Phantom + 1, true)->status, kIOReturnSuccess);
+    EXPECT_EQ(ConfigWrites(rig.bus).back()[0], 0x88);  // input 8 alone: 0x408 | 0x80
+}
+
+TEST(FirefaceControlProviderTests, WritesAreSerializedAndBuildOnEachOther) {
+    ControlsRig rig;
+    ASSERT_EQ(rig.Prepare(), kIOReturnSuccess);
+    rig.bus.deferWrite = true;
+    const auto first = rig.Set(RC::Phantom, true);
+    const auto second = rig.Set(RC::Phantom + 1, true);
+    EXPECT_EQ(ConfigWrites(rig.bus).size(), 1U);
+    EXPECT_FALSE(first->status);
+    EXPECT_FALSE(second->status);
+    rig.bus.DeliverDelayedWrite();
+    EXPECT_EQ(first->status, kIOReturnSuccess);
+    EXPECT_EQ(second->status, kIOReturnSuccess);
+    ASSERT_EQ(ConfigWrites(rig.bus).size(), 2U);
+    EXPECT_EQ(ConfigWrites(rig.bus)[1][0], 0x89);  // 0x408 | input 7 0x1 | input 8 0x80
+}
+
+TEST(FirefaceControlProviderTests, ShutdownRefusesQueuedWritesAndIgnoresALateCompletion) {
+    ControlsRig rig;
+    ASSERT_EQ(rig.Prepare(), kIOReturnSuccess);
+    rig.bus.deferWrite = true;
+    const auto first = rig.Set(RC::Phantom, true);
+    const auto second = rig.Set(RC::Phantom + 1, true);
+    EXPECT_EQ(rig.protocol->Shutdown(), kIOReturnSuccess);
+    EXPECT_EQ(second->status, kIOReturnAborted);
+    rig.bus.DeliverDelayedWrite();
+    EXPECT_EQ(first->status, kIOReturnAborted);
+    EXPECT_EQ(ConfigWrites(rig.bus).size(), 1U);
+    EXPECT_EQ(rig.Value(RC::Phantom), AM::ParameterValue{false});
+}
+
+TEST(FirefaceControlProviderTests, RefusedValueSendsNothing) {
+    ControlsRig rig;
+    ASSERT_EQ(rig.Prepare(), kIOReturnSuccess);
+    EXPECT_EQ(rig.Set(RC::InputLevel, int64_t{7})->status, kIOReturnBadArgument);
+    EXPECT_EQ(rig.Set(RC::Phantom, int64_t{1})->status, kIOReturnBadArgument);
+    EXPECT_TRUE(rig.bus.writes.empty());
+}
+} // namespace RmeControls
+
 
 
 } // namespace

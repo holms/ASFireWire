@@ -269,3 +269,33 @@ q3 still cannot be named from this run: it transitions together with q2, but
 the only allocated channel observed is 1, leaving mirror versus state semantics
 unresolved. Playback success is the owner's report; startup, timing and telemetry
 above are directly visible in the returned log.
+
+## Device controls (FF800)
+
+`FirefaceDeviceProtocol` is the FF800 control provider; `FirefaceControlModel.hpp`
+maps `FirefaceSettings` to controls and back. The controls are phantom power on
+inputs 7-10, input and output level, the input 1/7/8 jacks, drive, speaker
+emulation, limiter, the S/PDIF connectors and flags, and word clock single speed.
+Clock mode and sync reference are not offered: the driver forces master.
+
+- Prepare reads the flash settings block once (one 236-byte block read). Settings
+  the user has changed are kept; later flash reads at stream start do not undo them.
+- Each write sends the whole three-quadlet configuration register, as FFADO's
+  setters do (`rme_avdevice_settings.cpp`, every setter calls `set_hardware_params`).
+  Writes are serialized. The register is write-only, so a completed write is the
+  confirmation. Nothing is saved to flash: a device power cycle restores the
+  saved settings until the driver writes them again at the next stream start.
+- Only phantom power reaches CoreAudio (input elements 7-10). Everything else is
+  shown in the app's Device Controls only.
+- The FF400 settings are encoded the same way, but no FF400 control is published:
+  none has been tested.
+
+Host tests: `FirefaceControlModelTests` (pure) and `FirefaceControlProviderTests`
+in `FirefaceFamilyDriverTests`. Hardware acceptance is still required: toggle
+phantom on input 7 while playing and while idle, change the input 7 jack, and
+confirm the front-panel LEDs and audio follow. Trace with:
+
+```sh
+/usr/bin/log show --last 10m --info --debug --style compact \
+  --predicate 'eventMessage CONTAINS "[RME]"'
+```

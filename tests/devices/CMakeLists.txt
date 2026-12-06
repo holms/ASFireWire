@@ -38,6 +38,15 @@ add_device_test(FirefaceFamilyDriverTests
     FirefaceFamilyDriverTests.cpp
     "${ASFW_DRIVER_DIR}/Discovery/DeviceRegistry.cpp"
     "${ASFW_DRIVER_DIR}/Audio/Protocols/RME/FirefaceSettings.cpp"
+    "${ASFW_DRIVER_DIR}/Audio/Model/Topology/Validate.cpp"
+)
+
+# FF800 settings as device controls: snapshot, writes and CoreAudio placement (pure, no bus).
+add_device_test(FirefaceControlModelTests
+    FirefaceControlModelTests.cpp
+    "${ASFW_DRIVER_DIR}/Audio/Protocols/RME/FirefaceSettings.cpp"
+    "${ASFW_DRIVER_DIR}/Audio/Model/Topology/Validate.cpp"
+    "${ASFW_DRIVER_DIR}/Audio/Controls/CoreAudioProjection.cpp"
 )
 
 # Scripted Digi 002/003 register sequencing and clock health.

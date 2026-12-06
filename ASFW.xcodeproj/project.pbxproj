@@ -875,6 +875,7 @@
 		38175D06B7112A8942687854 /* TargetReadinessGate.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = TargetReadinessGate.hpp; sourceTree = "<group>"; };
 		38B33C0D51014568208DBB2A /* AVCMusicCapabilities.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AVCMusicCapabilities.cpp; sourceTree = "<group>"; };
 		391B84995AB75A2D80ADA846 /* IsochDuplexHostTransport.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = IsochDuplexHostTransport.hpp; sourceTree = "<group>"; };
+		392E2DD6F214808DCD96D7B5 /* FirefaceControlModel.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = FirefaceControlModel.hpp; sourceTree = "<group>"; };
 		3966891563B1C443910EA5BA /* DiagnosticsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsStore.swift; sourceTree = "<group>"; };
 		39712D8CD5E8440379353106 /* AudioNames.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = AudioNames.hpp; sourceTree = "<group>"; };
 		399483680916660C9E83A0D8 /* BusManagerElectionDriver.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = BusManagerElectionDriver.hpp; sourceTree = "<group>"; };
@@ -3183,6 +3184,7 @@
 				EA8391764A3F24E64B06F41E /* FF800TransmitStart.hpp */,
 				0EA85E03A6F102629476D529 /* FirefaceChannelNames.hpp */,
 				3F0CEC666F0BA486858E4C2E /* FirefaceClockStatus.hpp */,
+				392E2DD6F214808DCD96D7B5 /* FirefaceControlModel.hpp */,
 				34521E368635CF3AB114D33F /* FirefaceDeviceProtocol.hpp */,
 				5072964C181ACD7B9EC2ABE3 /* FirefaceFamilyDriver.hpp */,
 				580F7718F107ACC5B90B62FA /* FirefaceRegisters.hpp */,
