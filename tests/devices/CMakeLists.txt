@@ -38,6 +38,24 @@ add_device_test(FirefaceFamilyDriverTests
     FirefaceFamilyDriverTests.cpp
     "${ASFW_DRIVER_DIR}/Discovery/DeviceRegistry.cpp"
     "${ASFW_DRIVER_DIR}/Audio/Protocols/RME/FirefaceSettings.cpp"
+    "${ASFW_DRIVER_DIR}/Audio/Model/Topology/Validate.cpp"
+)
+
+# FF800 settings as device controls: snapshot, writes and CoreAudio placement (pure, no bus).
+add_device_test(FirefaceControlModelTests
+    FirefaceControlModelTests.cpp
+    "${ASFW_DRIVER_DIR}/Audio/Protocols/RME/FirefaceSettings.cpp"
+    "${ASFW_DRIVER_DIR}/Audio/Model/Topology/Validate.cpp"
+    "${ASFW_DRIVER_DIR}/Audio/Controls/CoreAudioProjection.cpp"
+)
+
+# FF800 matrix mixer as device controls, and the size of its published document (pure, no bus).
+add_device_test(FirefaceMixerModelTests
+    FirefaceMixerModelTests.cpp
+    "${ASFW_DRIVER_DIR}/Audio/Protocols/RME/FirefaceSettings.cpp"
+    "${ASFW_DRIVER_DIR}/Audio/Model/Topology/Validate.cpp"
+    "${ASFW_DRIVER_DIR}/Audio/Controls/CoreAudioProjection.cpp"
+    "${ASFW_DRIVER_DIR}/UserClient/WireFormats/ControlSnapshotDocument.cpp"
 )
 
 # Scripted Digi 002/003 register sequencing and clock health.

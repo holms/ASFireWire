@@ -269,3 +269,90 @@ q3 still cannot be named from this run: it transitions together with q2, but
 the only allocated channel observed is 1, leaving mirror versus state semantics
 unresolved. Playback success is the owner's report; startup, timing and telemetry
 above are directly visible in the returned log.
+
+## Device controls (FF800)
+
+`FirefaceDeviceProtocol` is the FF800 control provider; `FirefaceControlModel.hpp`
+maps `FirefaceSettings` to controls and back. The controls are phantom power on
+inputs 7-10, input and output level, the input 1/7/8 jacks, drive, speaker
+emulation, limiter, the S/PDIF connectors and flags, and word clock single speed.
+Clock mode and sync reference are not offered: the driver forces master.
+
+- Prepare reads the flash settings block once (one 236-byte block read). Settings
+  the user has changed are kept; later flash reads at stream start do not undo them.
+- Each write sends the whole three-quadlet configuration register, as FFADO's
+  setters do (`rme_avdevice_settings.cpp`, every setter calls `set_hardware_params`).
+  Writes are serialized. The register is write-only, so a completed write is the
+  confirmation. Nothing is saved to flash: a device power cycle restores the
+  saved settings until the driver writes them again at the next stream start.
+- Only phantom power reaches CoreAudio (input elements 7-10). Everything else is
+  shown in the app's Device Controls only.
+- The FF400 settings are encoded the same way, but no FF400 control is published:
+  none has been tested.
+
+Host tests: `FirefaceControlModelTests` (pure) and `FirefaceControlProviderTests`
+in `FirefaceFamilyDriverTests`. Hardware acceptance is still required: toggle
+phantom on input 7 while playing and while idle, change the input 7 jack, and
+confirm the front-panel LEDs and audio follow. Trace with:
+
+```sh
+/usr/bin/log show --last 10m --info --debug --style compact \
+  --predicate 'eventMessage CONTAINS "[RME]"'
+```
+
+### Matrix mixer and output volumes (FF800)
+
+`FirefaceMixerModel.hpp` publishes the hardware mixer the way TotalMix shows it:
+one mixer node per output pair (14 submixes), each with 56 sources (28 physical
+inputs, 28 playback channels) and a send per source to the left and right output,
+plus one volume per output. Gains are in dB from -90 (mute) to +6.02.
+
+- Layout, cross-checked with FFADO `fireface_hw.cpp:999-1060`
+  (`set_hardware_mixergain`) and ALSA `former.rs:296-360`, `ff800.rs:12-13,92-93`:
+  mixer RAM at `0x80080000`, destination `d` owns `0x100` bytes, input `s` at
+  `+4*s`, playback `s` at `+0x80 + 4*s`; output volume `d` at `0x80081f80 + 4*d`.
+  Little-endian linear gain: `0` mute, `0x8000` 0 dB, `0x10000` +6.02 dB.
+- The mixer RAM cannot be read back. The driver owns the state and starts from
+  ALSA's default (`former_ctls.rs`): playback `d` to output `d` at 0 dB, inputs
+  muted, every output at 0 dB. Each Prepare writes the whole mixer again (57
+  block writes), so the device matches after a power cycle. Mixer changes are not
+  kept across driver restarts and are not saved to flash.
+- A gain change writes one quadlet, as FFADO does. Writes share the settings
+  queue, so they are serialized with settings writes.
+- If the mixer sync fails the mixer controls are withheld and the settings
+  controls stay; the next Prepare tries again.
+- Every mixer input is linked from its source: the "Analog Input N" endpoints,
+  a "Digital Inputs" endpoint (node 42, S/PDIF and ADAT) and a "Host Playback"
+  endpoint (node 43). Mixers end a lane, so nothing from the mixer reaches CoreAudio.
+- The published control document is about 540 KB (app limit 1 MB), which the
+  app fetches in 4 KB pages.
+
+Host tests: `FirefaceMixerModelTests` and the mixer cases in
+`FirefaceControlProviderTests`. Hardware acceptance: after the controls appear,
+playback 1/2 must still reach outputs 1/2; lower "Output Analog 1" and hear it;
+raise "Analog 1 → Analog 1" and hear input 1 in the monitor mix.
+
+### Matrix mixer view (app)
+
+Device Controls has a **Mixer** presentation (`ASFW/Views/Console/MatrixMixerView.swift`)
+laid out like TotalMix: hardware inputs, playback, outputs. Selecting an output
+pair shows what every source sends to that submix as one fader and one pan.
+`ASFW/Models/MatrixMixerLayout.swift` derives it from the topology, not from a
+device table: any mixer node with two outputs and a crosspoint map is a submix,
+a source fed from a host endpoint is playback, and a submix's volume is the
+level parameter behind its outputs. The Apogee Duet's monitor mixer shows there too.
+
+- Level and pan are computed from the two sends (`StereoSend`), with a balance
+  law: centred, both sends carry the level; panned, the far side is turned down.
+  It is exact both ways, so the sends the device holds show and write back
+  unchanged. It is not necessarily TotalMix's own pan law, which no local
+  reference documents.
+- dB faders wider than 70 dB use an audio taper: the top three quarters of the
+  travel cover -30 dB to the top.
+- A fader or pan writes the two sends when released. An output fader writes
+  both channels of its pair the same value.
+
+Swift tests: `ASFWTests/MatrixMixerLayoutTests.swift`. They were run with
+Swift Testing from the Command Line Tools in a scratch package, not through
+the Xcode scheme. The view was type-checked and rendered there against the
+FF800 document, but not built in Xcode or run against the driver.

@@ -9,6 +9,7 @@
 #include "../../../Logging/Logging.hpp"
 #include "FirefaceRegisters.hpp"
 #include "FirefaceSettings.hpp"
+#include "FirefaceControlModel.hpp"
 #include "FirefaceClockStatus.hpp"
 #include "FF800TransmitStart.hpp"
 #include <algorithm>
@@ -39,6 +40,34 @@ public:
     ~FirefaceFamilyDriver() override {
         CancelPendingStart(true);
         if (startLock_) IOLockFree(startLock_);
+        if (settingsLock_) IOLockFree(settingsLock_);
+    }
+
+    /// The settings the device runs with: the flash as first decoded, then
+    /// every confirmed control write. Shared with the control provider on the
+    /// controller queue; WriteConfig sends them on every start.
+    [[nodiscard]] std::optional<FirefaceSettings> CurrentSettings() const noexcept {
+        if (!settingsLock_) return std::nullopt;
+        IOLockLock(settingsLock_);
+        const auto current = current_;
+        IOLockUnlock(settingsLock_);
+        return current;
+    }
+    /// Keeps settings the user has already changed; only the first decode wins.
+    void SeedSettings(const FirefaceSettings& flash) noexcept {
+        if (!settingsLock_) return;
+        IOLockLock(settingsLock_);
+        if (!current_) current_ = flash;
+        IOLockUnlock(settingsLock_);
+    }
+    void SetCurrentSettings(const FirefaceSettings& settings) noexcept {
+        if (!settingsLock_) return;
+        IOLockLock(settingsLock_);
+        current_ = settings;
+        IOLockUnlock(settingsLock_);
+    }
+    [[nodiscard]] uint64_t ConfigAddress() const noexcept {
+        return model_ == FirefaceModel::kFF800 ? Register::kFF800Config : Register::kFF400Config;
     }
 
     void CancelPendingStart(bool close = false) noexcept {
@@ -307,7 +336,6 @@ private:
         return ClockReady(*status) ? kIOReturnSuccess : kIOReturnNotReady;
     }
 
-    [[nodiscard]] uint64_t ConfigAddress() const noexcept { return model_ == FirefaceModel::kFF800 ? Register::kFF800Config : Register::kFF400Config; }
     [[nodiscard]] uint64_t StartAddress() const noexcept { return model_ == FirefaceModel::kFF800 ? Register::kFF800Start : Register::kFF400Start; }
     [[nodiscard]] bool IsInternalConfigured(uint32_t src) const noexcept {
         return (src & Register::kConfiguredInternalFlag) != 0U;
@@ -501,6 +529,7 @@ private:
         }
         const auto& s = *settings;
         lastDryRun_.settings = s;
+        SeedSettings(s);
         ASFW_LOG(Audio, "[RME] settings %{public}s: clock=%{public}s sync=%{public}s "
                  "spdif-in=%{public}s spdif-out=%{public}s in=%{public}s out=%{public}s "
                  "word-clock-1x=%d channels=%{public}s rate=%u",
@@ -532,24 +561,24 @@ private:
         }
     }
 
-    // Uploads the flash settings with the clock forced to master, before init.
-    // FFADO init_hardware writes the flash-derived configuration before any
-    // streaming (fireface_hw.cpp:83-105); RME 3.41 Fireface_InitHardware writes
-    // it too. Forcing master is ASFW policy for now, not reference behaviour.
+    // Uploads the current settings (the flash, plus any control writes) with the
+    // clock forced to master, before init. FFADO init_hardware writes the
+    // flash-derived configuration before any streaming (fireface_hw.cpp:83-105);
+    // RME 3.41 Fireface_InitHardware writes it too. Forcing master is ASFW
+    // policy for now, not reference behaviour.
     // Written on every start: idempotent, and it survives a device power cycle.
     // Best effort: without decodable flash settings nothing is written, and a
     // failed write never blocks the start; teardown and a stale route still do.
     [[nodiscard]] IOReturn WriteConfig() {
         const char* model = model_ == FirefaceModel::kFF800 ? "FF800" : "FF400";
         lastDryRun_.written.reset();
-        if (!lastDryRun_.settings) {
+        const auto current = CurrentSettings();
+        if (!current) {
             ASFW_LOG(Audio, "[RME] config %{public}s: not written, no decodable flash settings", model);
             return kIOReturnSuccess;
         }
-        FirefaceSettings s = *lastDryRun_.settings;
-        const bool forced = !s.clockMaster;
-        s.clockMaster = true;
-        const ConfigWords words = EncodeConfig(model_, s);
+        const bool forced = !current->clockMaster;
+        const ConfigWords words = EncodeMasterConfig(model_, *current);
         const IOReturn kr = WriteWords(ConfigAddress(), words, "configure device clock and routing");
         ASFW_LOG(Audio, "[RME] config %{public}s: wrote 0x%llx <- %08x %08x %08x clock=master%{public}s kr=0x%08x",
                  model, ConfigAddress(), words[0], words[1], words[2],
@@ -578,6 +607,8 @@ private:
     bool s800_{false};
     Scheduling::ITimerScheduler* scheduler_{nullptr};
     IOLock* startLock_{IOLockAlloc()};
+    IOLock* settingsLock_{IOLockAlloc()};
+    std::optional<FirefaceSettings> current_;  // Protected by settingsLock_.
     std::shared_ptr<FF800TransmitStart> pendingStart_;
     bool startsClosed_{false}; // Protected by startLock_; protocol shutdown is terminal.
     const std::atomic<bool>* cancel_{nullptr};
